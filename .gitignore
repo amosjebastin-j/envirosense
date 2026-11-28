@@ -1,0 +1,42 @@
+# ---- simulation build / Cadence simulator work files
+build/
+INCA_libs/
+xcelium.d/
+*.shm/
+*.trn
+*.dsn
+*.key
+*.history
+.simvision/
+*.diag
+irun.log
+xrun.log
+waves*
+
+# ---- synthesis / place-and-route run outputs (large, contain licensed library data)
+asic/outputs/
+asic/logs/
+asic/fv/
+asic/timingReports/
+asic/.cadence/
+asic/*.log*
+asic/*.cmd*
+asic/*.rpt
+*.enc
+*.enc.dat/
+*.tif.gz
+*.tstamp
+*.zip
+*.tgz
+
+# ---- never commit foundry / PDK files
+*.lib
+*.lef
+*.gds
+*.gds2
+*.oas
+
+# ---- misc
+__pycache__/
+.DS_Store
+.vscode/

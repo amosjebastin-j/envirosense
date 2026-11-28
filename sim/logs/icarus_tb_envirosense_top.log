@@ -1,0 +1,25 @@
+T1: 800 samples of background noise
+  ok  : no false earthquake trigger on noise
+T2: heavy rain -> flood score 100, landslide score 60
+  landslide boosted = 85 (expect 85)
+  ok  : landslide boosted by rain: 60 + 100*4/16 = 85
+  ok  : landslide level = WATCH
+  ok  : no alert yet
+  ok  : flood task running on accelerator
+T3/T4: earthquake P-wave arrives during flood task
+  trigger after 2 samples, landslide boosted = 212, EQ wait = 2 cycles
+  ok  : earthquake trigger fired
+  ok  : trigger within 4 samples of P-wave onset
+  ok  : flood task preempted exactly once
+  ok  : earthquake task now owns the accelerator
+  ok  : EQ task waited <= 4 cycles (one tile)
+  ok  : EQ score forced to 255 by hardware path
+  ok  : landslide escalated to CRITICAL (cascade)
+  ok  : alert + IRQ raised
+T5: tile change detector (16x16 tiles)
+  tile 0 SAD = 159 changed = 0
+  ok  : static tile skipped (CNN not run)
+  tile 1 SAD = 21640 changed = 1
+  ok  : changed tile sent to CNN
+*** PASS: EnviroSense system test (5 scenarios) ***
+tb/tb_envirosense_top.sv:132: $finish called at 14050000 (1ps)

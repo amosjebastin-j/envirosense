@@ -1,0 +1,2 @@
+*** PASS: 20 matmuls (8x16x8) + requant checks ***
+tb/tb_systolic_array.sv:105: $finish called at 8838000 (1ps)

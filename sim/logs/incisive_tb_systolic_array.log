@@ -1,0 +1,70 @@
+irun(64): 15.20-s051: (c) Copyright 1995-2018 Cadence Design Systems, Inc.
+TOOL:	irun(64)	15.20-s051: Started on Nov 27, 2026 at 01:28:10 IST
+irun
+	-sv
+	-access +rwc
+	-timescale 1ns/1ps
+	rtl/systolic_array.sv
+	rtl/requant.sv
+	tb/tb_systolic_array.sv
+	-gui
+file: rtl/systolic_array.sv
+	module worklib.systolic_array:sv
+		errors: 0, warnings: 0
+file: rtl/requant.sv
+	module worklib.requant:sv
+		errors: 0, warnings: 0
+file: tb/tb_systolic_array.sv
+	module worklib.tb_systolic_array:sv
+		errors: 0, warnings: 0
+		Caching library 'worklib' ....... Done
+	Elaborating the design hierarchy:
+	Top level design units:
+		tb_systolic_array
+		Caching library 'worklib' ....... Done
+ncelab: *W,DSEMEL: This SystemVerilog design will be simulated as per IEEE 1800-2009 SystemVerilog simulation semantics. Use -disable_sem2009 option for turning off SV 2009 simulation semantics.
+	Building instance overlay tables: .................... Done
+	Generating native compiled code:
+		worklib.requant:sv <0x0712da49>
+			streams:   1, words:  3168
+		worklib.systolic_array:sv <0x3dfa4d69>
+			streams:  87, words: 47886
+		worklib.tb_systolic_array:sv <0x1e824196>
+			streams:  23, words: 23269
+	Building instance specific data structures.
+	Loading native compiled code:     .................... Done
+	Design hierarchy summary:
+		                 Instances  Unique
+		Modules:                67       4
+		Registers:             274      55
+		Scalar wires:            5       -
+		Vectored wires:        556       -
+		Always blocks:          73       4
+		Initial blocks:          6       6
+		Cont. assignments:      33       7
+		Pseudo assignments:    334      19
+		Simulation timescale:  1ps
+	Writing initial simulation snapshot: worklib.tb_systolic_array:sv
+SVSEED default: 1
+ncsim: *W,DSEM2009: This SystemVerilog design is simulated as per IEEE 1800-2009 SystemVerilog simulation semantics. Use -disable_sem2009 option for turning off SV 2009 simulation semantics.
+
+-------------------------------------
+Relinquished control to SimVision...
+ncsim> 
+ncsim> source /home/install/INCISIVE152/tools/inca/files/ncsimrc
+ncsim> probe -create -shm tb_systolic_array -all -dept all -waveform run
+ncsim: *E,PNOOBJ: Path element could not be found: run.
+ncsim> probe -create -shm tb_systolic_array -all -depth all -waveform run
+ncsim: *E,PNOOBJ: Path element could not be found: run.
+ncsim> probe -create -shm tb_systolic_array -all -depth all -waveform
+ncsim: *W,PRWFD: Only the signals/variables having immediate scope 'tb_systolic_array' will be added to the waveform viewer.
+Created default SHM database ncsim.shm
+Created probe 1
+ncsim> probe -create -shm tb_systolic_array.A tb_systolic_array.B tb_systolic_array.C
+Created probe 2
+ncsim> run
+*** PASS: 20 matmuls (8x16x8) + requant checks ***
+Simulation complete via $finish(1) at time 8838 NS + 0
+./tb/tb_systolic_array.sv:105         $finish;
+ncsim> scope -set tb_systolic_array.dut
+ncsim> TOOL:	irun(64)	15.20-s051: Exiting on Nov 27, 2026 at 03:50:28 IST  (total: 02:22:18)
