@@ -1,109 +1,161 @@
-# EnviroSense: Multi-Hazard Edge-AI Accelerator SoC
+<div align="center">
 
-**A custom low-power chip for disaster early warning: it senses locally, detects multiple hazards with on-chip AI, reasons about how disasters trigger each other, and sends only alerts, so it keeps working when networks fail.**
+# EnviroSense
 
-Designed in SystemVerilog and implemented through the **Cadence RTL-to-GDSII flow** (Incisive → Genus → Innovus) on a **90 nm** standard-cell library.
+### Multi-Hazard Edge-AI Accelerator SoC for Disaster Early Warning
 
-![EnviroSense overview](docs/images/system_overview.png)
+*One custom chip that senses locally, detects multiple hazards with on-chip AI, reasons about how disasters trigger each other, and keeps warning people when networks fail.*
+
+![SystemVerilog](https://img.shields.io/badge/RTL-SystemVerilog-1f6feb)
+![Cadence](https://img.shields.io/badge/Flow-Cadence%20Genus%20%7C%20Innovus-c8102e)
+![Node](https://img.shields.io/badge/Technology-90%20nm-6e40c9)
+![Status](https://img.shields.io/badge/AI%20engine-RTL%20%E2%86%92%20GDSII-2ea043)
+![Simulation](https://img.shields.io/badge/Simulation-PASS-2ea043)
+
+| **100 MHz** | **17.2 mW** | **12.8 GOPS** | **0 DRC** | **−8.3% area** |
+|:---:|:---:|:---:|:---:|:---:|
+| setup met after routing | post-route power | 64 INT8 MACs per cycle | violations in the layout | with clock gating |
+
+<br>
+
+<img src="docs/images/system_overview.png" alt="EnviroSense overview" width="90%">
+
+<sub><i>EnviroSense at a glance: sensors in, on-chip AI and cascade reasoning, alerts out</i></sub>
+
+</div>
 
 ---
 
-## Highlights
+## Contents
 
-| | |
-|---|---|
-| **AI engine** | 8×8 INT8 output-stationary systolic array, 64 MAC/cycle, **12.8 GOPS @ 100 MHz** |
-| **Physical design** | Taken to a routed **GDSII** layout in Cadence Innovus: **0 DRC violations**, clean connectivity |
-| **Timing** | **100 MHz setup met after routing** (WNS +0.037 ns, 0 violating paths) |
-| **Power** | **17.2 mW** post-route (0.9 V, slow corner) · clock gating cuts synthesis power by **6.5%** |
-| **Multi-hazard logic** | Seismic P-wave trigger, hardware-priority scheduler, temporal tile skipping, cascade risk engine |
-| **Verification** | Self-checking testbenches: 20 random matrix multiplies + 5 disaster scenarios, all passing |
+- [Why EnviroSense](#why-envirosense)
+- [Architecture](#architecture)
+- [Design flow](#design-flow)
+- [Results](#results)
+- [Verification](#verification)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Roadmap](#roadmap)
+- [Authors](#authors)
 
 ---
 
-## The problem
+## Why EnviroSense
 
-Floods, cyclones, landslides, earthquakes, wildfires and heatwaves hit India every year, and they **cascade**: a cyclone brings extreme rain, rain triggers floods and landslides. Most monitoring watches each hazard separately and depends on central servers, so local warnings are late and stop when the network goes down.
+Floods, cyclones, landslides, earthquakes, wildfires and heatwaves strike India every year, and they **cascade**: a cyclone brings extreme rain, and rain triggers floods and landslides. Today most systems:
 
-EnviroSense puts the intelligence **on the node**: one chip that reads camera and sensor data, runs AI locally, raises the risk of follow-on disasters early, and only transmits alerts.
+- monitor each hazard **separately**, so the chain between disasters is missed
+- send raw data to **central servers**, so warnings stop when towers and power fail
+- are too **power-hungry** for battery or solar nodes at remote rivers, hills and forests
+
+EnviroSense moves the intelligence onto the node itself: a low-power chip that runs AI locally, raises the risk of follow-on disasters early, and transmits only alerts.
 
 ---
 
 ## Architecture
 
-![Architecture](docs/images/architecture.png)
+<p align="center">
+  <img src="docs/images/architecture.png" alt="Architecture" width="88%">
+  <br>
+  <sub><i>Block diagram: inputs on the left, the EnviroSense SoC in the centre, alert outputs on the right</i></sub>
+</p>
 
-| Block | File | What it does | Why it matters |
+| Block | Source | Function | Why it matters |
 |---|---|---|---|
-| Processing element | [`rtl/pe.sv`](rtl/pe.sv) | INT8 × INT8 multiply, INT32 accumulate | Building block of the AI engine |
-| Systolic array | [`rtl/systolic_array.sv`](rtl/systolic_array.sv) | 8×8 output-stationary array with built-in input skew and a read-out mux | Runs the CNN layers of the hazard models: 64 MACs per cycle |
-| Requantizer | [`rtl/requant.sv`](rtl/requant.sv) | INT32 + bias → INT8 with power-of-two scaling, rounding, ReLU, saturation | Matches quantised (INT8) model inference bit-exactly, with no dividers |
-| STA/LTA seismic trigger | [`rtl/sta_lta_trigger.sv`](rtl/sta_lta_trigger.sv) | Short-term / long-term average detector with warm-up arming | Always-on earthquake P-wave detection at near-zero cost |
-| Hazard scheduler | [`rtl/hazard_scheduler.sv`](rtl/hazard_scheduler.sv) | Fixed-priority, preemptive at tile boundaries; measures earthquake wait time | Seconds-critical earthquake alerts never wait behind slower tasks |
-| Tile change detector | [`rtl/tile_change_detector.sv`](rtl/tile_change_detector.sv) | Sum of absolute differences per 16×16 tile vs. reference frame | Skips unchanged CCTV regions, so the AI engine works only where the scene changes |
-| Cascade risk engine | [`rtl/cascade_risk_engine.sv`](rtl/cascade_risk_engine.sv) | Programmable 6×6 hazard-interaction matrix → Normal / Watch / Warning / Critical | Raises follow-on risk early (e.g. earthquake + heavy rain → landslide Critical) |
-| Top level | [`rtl/envirosense_top.sv`](rtl/envirosense_top.sv) | Integrates all blocks behind a 32-bit register interface + IRQ | Ready to attach to a host CPU (RISC-V / ARM) |
+| **Systolic array** | [`systolic_array.sv`](rtl/systolic_array.sv), [`pe.sv`](rtl/pe.sv) | 8×8 output-stationary INT8 array with built-in input skew | Runs the CNN layers of every hazard model, 64 MACs per cycle |
+| **Requantizer** | [`requant.sv`](rtl/requant.sv) | INT32 + bias → INT8 with shift, rounding, ReLU, saturation | Bit-exact quantised inference without dividers |
+| **Seismic trigger** | [`sta_lta_trigger.sv`](rtl/sta_lta_trigger.sv) | STA/LTA P-wave detector with warm-up arming | Always-on earthquake detection at near-zero cost |
+| **Hazard scheduler** | [`hazard_scheduler.sv`](rtl/hazard_scheduler.sv) | Fixed-priority, preemptive at tile boundaries | Earthquake alerts never wait behind slower tasks |
+| **Tile change detector** | [`tile_change_detector.sv`](rtl/tile_change_detector.sv) | Sum of absolute differences per 16×16 tile | Skips unchanged CCTV regions to save compute and power |
+| **Cascade risk engine** | [`cascade_risk_engine.sv`](rtl/cascade_risk_engine.sv) | Programmable 6×6 hazard-interaction matrix | Escalates follow-on risk, e.g. earthquake + rain → landslide **Critical** |
+| **Top level** | [`envirosense_top.sv`](rtl/envirosense_top.sv) | 32-bit register interface + interrupt | Attaches to a host CPU (RISC-V / ARM) |
 
-**Hazards:** 0 earthquake · 1 flood · 2 landslide · 3 wildfire · 4 cyclone · 5 heatwave
+**Hazards:** earthquake · flood · landslide · wildfire · cyclone · heatwave
+
+**Alert levels:** Normal → Watch → Warning → Critical, with confidence
+
+---
+
+## Design flow
+
+```mermaid
+flowchart LR
+    A[SystemVerilog RTL] --> B[Simulation<br/>Cadence Incisive]
+    B --> C[Synthesis<br/>Cadence Genus]
+    C --> D[Floorplan + Power grid<br/>Innovus]
+    D --> E[Placement]
+    E --> F[Clock tree<br/>CCOpt]
+    F --> G[Routing]
+    G --> H[Signoff<br/>STA · DRC · power]
+    H --> I[GDSII]
+```
 
 ---
 
 ## Results
 
-### Synthesis: Cadence Genus 17.2, gpdk090 slow corner, 100 MHz
+### Synthesis
+
+<sub>Cadence Genus 17.2 · gpdk090 slow corner · 100 MHz</sub>
 
 | Design | Cells | Flip-flops | Cell area | Power | Timing |
-|---|---:|---:|---:|---:|---|
-| 8×8 array, baseline | 25,171 | 3,392 | 226,608 µm² | 24.43 mW | met, 0 violations |
-| 8×8 array, **clock-gated** | 19,318 | 3,392 (+2 ICG) | **207,824 µm² (−8.3%)** | **22.85 mW (−6.5%)** | met, 0 violations |
+|---|---:|---:|---:|---:|:---:|
+| 8×8 array, baseline | 25,171 | 3,392 | 226,608 µm² | 24.43 mW | ✅ met |
+| 8×8 array, clock-gated | 19,318 | 3,392 + 2 ICG | **207,824 µm²** (−8.3%) | **22.85 mW** (−6.5%) | ✅ met |
 
-Reports: [`asic/reports/synthesis/`](asic/reports/synthesis/)
+Reports: [`asic/reports/synthesis`](asic/reports/synthesis)
 
-### Place and route: Cadence Innovus 17.1
+### Place and route
+
+<sub>Cadence Innovus 17.1 · gpdk090 · 100 MHz</sub>
 
 | Metric | Result |
 |---|---|
-| Floorplan | Square core, 70% target utilisation, VDD/VSS core ring (M8/M9) + M8 stripes |
-| Clock tree | CCOpt with CLKBUF/CLKINV cells, 0.4 ns max transition, 0.15 ns skew target |
-| Setup timing (post-route, OCV) | **WNS +0.037 ns · TNS 0 · 0 / 3,424 paths violating** |
-| Hold timing (post-route, OCV) | WNS −0.127 ns · 694 paths: hold fixing in progress (improved from 3,392) |
-| DRC | **0 violations** |
-| Connectivity | **No problems or warnings** |
-| Total power | **17.2 mW** (internal 11.81 · switching 4.33 · leakage 1.06 mW), clock tree 1.17 mW |
-| Instances | 25,879 (incl. CTS buffers) |
-| GDSII | Generated with the standard-cell layouts merged (37 MB; not committed, see below) |
+| Floorplan | Square core, 70% target utilisation, VDD/VSS ring on M8/M9 + M8 stripes |
+| Clock tree | CCOpt, CLKBUF/CLKINV cells, 0.4 ns max transition, 0.15 ns skew target |
+| Setup timing (post-route, OCV) | ✅ **WNS +0.037 ns · TNS 0 · 0 of 3,424 paths violating** |
+| Hold timing (post-route, OCV) | 🔧 WNS −0.127 ns, 694 paths remaining (reduced from 3,392) |
+| DRC | ✅ **0 violations** |
+| Connectivity | ✅ **No problems or warnings** |
+| Power | **17.2 mW**: internal 11.81 · switching 4.33 · leakage 1.06 mW; clock tree 1.17 mW |
+| Instances | 25,879 including clock-tree buffers |
+| GDSII | ✅ Generated with standard-cell layouts merged |
 
-Reports: [`asic/reports/pnr/`](asic/reports/pnr/)
+Reports: [`asic/reports/pnr`](asic/reports/pnr)
 
-> Power figures use the tools' default (vectorless) switching activity. Activity-annotated power from simulation is planned.
+<p align="center">
+  <img src="docs/images/layout_placed.png" alt="Placed layout" width="46%">
+  &nbsp;&nbsp;
+  <img src="docs/images/layout_routed_full.png" alt="Routed layout" width="46%">
+</p>
+<p align="center">
+  <sub><i><b>Left:</b> after placement and power grid &nbsp;·&nbsp; <b>Right:</b> after clock tree synthesis and routing (Cadence Innovus, 90 nm)</i></sub>
+</p>
 
-<table>
-<tr>
-<td><img src="docs/images/layout_placed.png" alt="Placed layout"></td>
-<td><img src="docs/images/layout_routed_full.png" alt="Routed layout"></td>
-</tr>
-<tr>
-<td align="center">After placement and power grid</td>
-<td align="center">After clock tree and routing</td>
-</tr>
-</table>
+> Power is reported with the tools' default (vectorless) switching activity. Activity-annotated power from simulation is on the roadmap.
 
-### Simulation
+---
+
+## Verification
 
 | Testbench | Simulator | Result |
-|---|---|---|
-| [`tb/tb_systolic_array.sv`](tb/tb_systolic_array.sv): 20 random INT8 matmuls (8×16×8) incl. corner values + requantizer checks | **Cadence Incisive 15.2**, Icarus Verilog | ✅ PASS ([log](sim/logs/incisive_tb_systolic_array.log)) |
-| [`tb/tb_envirosense_top.sv`](tb/tb_envirosense_top.sv): 5 disaster scenarios | Icarus Verilog | ✅ PASS ([log](sim/logs/icarus_tb_envirosense_top.log)) |
+|---|---|:---:|
+| [`tb_systolic_array.sv`](tb/tb_systolic_array.sv): 20 random INT8 matrix multiplies (8×16×8) with corner values + requantizer checks | Cadence Incisive 15.2 · Icarus Verilog | ✅ [PASS](sim/logs/incisive_tb_systolic_array.log) |
+| [`tb_envirosense_top.sv`](tb/tb_envirosense_top.sv): five disaster scenarios on the full chip | Icarus Verilog | ✅ [PASS](sim/logs/icarus_tb_envirosense_top.log) |
 
-System scenarios checked:
+| # | Scenario | Outcome |
+|:-:|---|---|
+| 1 | 800 samples of background noise | No false earthquake trigger |
+| 2 | Heavy rain (flood score 100) | Landslide risk raised to **Watch** (60 → 85) |
+| 3 | Earthquake P-wave | Detected within **2 samples** |
+| 4 | Earthquake during a flood task | Flood task preempted, earthquake served in **2 cycles**, landslide escalated to **Critical**, alert + IRQ |
+| 5 | Static vs. changed camera tile | Static tile skipped (SAD 159), changed tile processed (SAD 21,640) |
 
-1. **Background noise:** 800 samples, no false earthquake trigger
-2. **Heavy rain:** landslide risk raised to *Watch* by the flood score (60 → 85)
-3. **Earthquake P-wave:** detected within **2 samples**
-4. **Preemption:** running flood task preempted; earthquake task granted after **2 cycles**; landslide escalated to *Critical*; alert + IRQ raised
-5. **Temporal sparsity:** static tile skipped (SAD 159), changed tile sent to the AI engine (SAD 21,640)
-
-![Simulation waveform](docs/images/sim_waveform_pe00.png)
+<p align="center">
+  <img src="docs/images/sim_waveform_pe00.png" alt="Processing element waveform" width="90%">
+  <br>
+  <sub><i>Cadence SimVision: processing element PE[0][0] inputs and accumulator, with the requantizer saturating to 127</i></sub>
+</p>
 
 ---
 
@@ -111,71 +163,81 @@ System scenarios checked:
 
 ```
 envirosense/
-├── rtl/                 SystemVerilog design (8 modules)
-├── tb/                  Self-checking testbenches
+├── rtl/                  SystemVerilog design (8 modules)
+├── tb/                   Self-checking testbenches
 ├── asic/
-│   ├── constraints.sdc  Timing constraints (100 MHz)
-│   ├── genus.tcl        Synthesis
-│   ├── genus_cg.tcl     Synthesis with clock gating
-│   ├── mmmc.tcl         Multi-mode multi-corner setup (slow / fast)
-│   ├── innovus.tcl      Floorplan → place → CTS → route → signoff → GDSII
-│   └── reports/         Synthesis and place-and-route reports
-├── sim/logs/            Simulation logs
-├── docs/images/         Architecture, waveforms, layouts
-└── Makefile             Simulation shortcuts
+│   ├── constraints.sdc   Timing constraints (100 MHz)
+│   ├── genus.tcl         Synthesis
+│   ├── genus_cg.tcl      Synthesis with clock gating
+│   ├── mmmc.tcl          Multi-mode multi-corner setup
+│   ├── innovus.tcl       Floorplan → place → CTS → route → signoff → GDSII
+│   └── reports/          Synthesis and place-and-route reports
+├── sim/logs/             Simulation logs
+├── docs/images/          Architecture, waveforms, layouts
+└── Makefile              Simulation shortcuts
 ```
 
-## How to run
+---
 
-**Simulation (open source)**
+## Getting started
+
+**Simulate (open source)**
 ```bash
-make sim_array      # systolic array + requantizer
-make sim_top        # full chip, 5 disaster scenarios
+make sim_array        # systolic array + requantizer
+make sim_top          # full chip, five disaster scenarios
 ```
-**Simulation (Cadence)**
+
+**Simulate (Cadence)**
 ```bash
-make sim_all SIM=incisive      # or SIM=xcelium
+make sim_all SIM=incisive        # or SIM=xcelium
 ```
-**Synthesis and place-and-route (Cadence)**
+
+**Synthesise and implement (Cadence)**
 ```bash
 cd asic
-genus -f genus.tcl -log logs/genus.log                       # TOP defaults to systolic_array
+genus -f genus.tcl -log logs/genus.log           # TOP defaults to systolic_array
 innovus -files innovus.tcl -log logs/innovus.log
-# full chip:  setenv TOP envirosense_top  (csh)  /  export TOP=envirosense_top  (bash)
+# full chip: export TOP=envirosense_top  (bash)  /  setenv TOP envirosense_top  (csh)
 ```
-Library paths in the scripts point to the Cadence gpdk090 install (`/home/install/FOUNDRY/digital/90nm/dig/`); change them for your installation.
+
+Library paths point to the Cadence gpdk090 installation (`/home/install/FOUNDRY/digital/90nm/dig/`); adjust them for your setup.
 
 ---
 
-## Status and roadmap
+## Roadmap
 
-| Stage | AI engine (8×8 array) | Full EnviroSense chip |
-|---|---|---|
+| Stage | AI engine | Full chip |
+|---|:---:|:---:|
 | RTL | ✅ | ✅ |
-| Functional simulation | ✅ Cadence + Icarus | ✅ Icarus · Cadence run pending |
-| Synthesis | ✅ baseline + clock gating | ⏳ |
+| Functional simulation | ✅ | ✅ |
+| Synthesis | ✅ | ⏳ |
 | Place and route | ✅ | ⏳ |
-| DRC / connectivity | ✅ clean | ⏳ |
+| DRC / connectivity | ✅ | ⏳ |
 | Setup timing @ 100 MHz | ✅ | ⏳ |
-| Hold timing | ⏳ 694 paths (separate hold clock uncertainty + further hold fixing) | ⏳ |
+| Hold timing closure | 🔧 | ⏳ |
 | GDSII | ✅ | ⏳ |
 
-**Next:** close hold timing · full-chip synthesis and P&R · UVM verification environment with coverage · INT8 hazard models trained on public datasets (STEAD, Sen1Floods11, ATLANTIS, D-Fire) · activity-based power · control-room dashboard and phone alerts.
+**Coming next**
+- [ ] Hold-timing closure on the AI engine
+- [ ] Full-chip synthesis, place and route, GDSII
+- [ ] UVM verification environment with functional coverage
+- [ ] INT8 hazard models trained on public datasets (STEAD, Sen1Floods11, ATLANTIS, D-Fire)
+- [ ] Activity-annotated power analysis
+- [ ] Control-room dashboard and offline phone alerts
 
 ---
 
-## Not in this repository
+## Note on foundry data
 
-The foundry/PDK data (`.lib`, `.lef`, `.gds` cell libraries), the merged chip GDSII and the Innovus design databases are **not committed**: they contain licensed library data. All results can be reproduced with the scripts on a licensed Cadence installation.
+Library files (`.lib`, `.lef`, `.gds`), the merged chip GDSII and the Innovus design databases are not included because they contain licensed foundry data. Every result here can be reproduced with the scripts on a licensed Cadence installation.
 
-## Team
+---
 
-| | |
-|---|---|
-| **Angeline Malarvizhi S** | Team lead, AI/ML and system integration |
-| **Amos Jebastin J** | Hardware, RTL and physical design |
+## Authors
 
-B.E. Electronics Engineering (VLSI Design and Technology), R.M.K College of Engineering and Technology, Tamil Nadu.
+**Angeline Malarvizhi S** · **Amos Jebastin J**
+
+B.E. Electronics Engineering (VLSI Design and Technology), R.M.K College of Engineering and Technology, Tamil Nadu
 
 ## Acknowledgements
 
