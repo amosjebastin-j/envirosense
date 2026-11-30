@@ -1,0 +1,92 @@
+*----------------------------------------------------------------------------------------
+*	Innovus 17.14-s077_1 (64bit) 05/04/2018 09:53 (Linux 2.6.18-194.el5)
+*	
+*
+* 	Date & Time:	2026-Nov-28 14:01:04 (2026-Nov-28 08:31:04 GMT)
+*
+*----------------------------------------------------------------------------------------
+*
+*	Design: systolic_array
+*
+*	Liberty Libraries used: 
+*	        setup_view: /home/pguser/envirosense/asic/outputs/systolic_array_holdfix.enc.dat/libs/mmmc/slow.lib
+*
+*	Power Domain used: 
+*		Rail:        VDD 	Voltage:        0.9 
+*
+*       Power View : setup_view
+*
+*       User-Defined Activity : N.A.
+*
+*       Activity File: N.A.
+*
+*       Hierarchical Global Activity: N.A.
+*
+*       Global Activity: N.A.
+*
+*       Sequential Element Activity: 0.200000
+*
+*       Primary Input Activity: 0.200000
+*
+*       Default icg ratio: N.A.
+*
+*       Global Comb ClockGate Ratio: N.A.
+*
+*	Power Units = 1mW
+*
+*	Time Units = 1e-09 secs 
+*
+*       report_power -outfile reports/innovus/power_signoff.rpt
+*
+-----------------------------------------------------------------------------------------
+
+
+Total Power 
+-----------------------------------------------------------------------------------------
+Total Internal Power:       13.75039064 	   65.7409%
+Total Switching Power:       5.68331683 	   27.1720%
+Total Leakage Power:         1.48233767 	    7.0871%
+Total Power:                20.91604527 
+-----------------------------------------------------------------------------------------
+
+
+Group                           Internal   Switching     Leakage       Total  Percentage 
+                                Power      Power         Power         Power  (%)        
+-----------------------------------------------------------------------------------------
+Sequential                         7.041      0.6808      0.3751       8.097       38.71 
+Macro                                  0           0           0           0           0 
+IO                                     0           0           0           0           0 
+Combinational                      6.392        4.14       1.099       11.63       55.61 
+Clock (Combinational)             0.3172      0.8624     0.00785       1.187       5.677 
+Clock (Sequential)                     0           0           0           0           0 
+-----------------------------------------------------------------------------------------
+Total                              13.75       5.683       1.482       20.92         100 
+-----------------------------------------------------------------------------------------
+
+
+Rail                  Voltage   Internal   Switching     Leakage       Total  Percentage 
+                                Power      Power         Power         Power  (%)        
+-----------------------------------------------------------------------------------------
+VDD                       0.9      13.75       5.683       1.482       20.92         100 
+
+
+Clock                           Internal   Switching     Leakage       Total  Percentage 
+                                Power      Power         Power         Power  (%)        
+-----------------------------------------------------------------------------------------
+clk                               0.3172      0.8624     0.00785       1.187       5.677 
+-----------------------------------------------------------------------------------------
+Total (excluding duplicates)      0.3172      0.8624     0.00785       1.187       5.677 
+-----------------------------------------------------------------------------------------
+
+
+-----------------------------------------------------------------------------------------
+*	Power Distribution Summary: 
+* 		Highest Average Power: CTS_ccl_a_BUF_clk_G0_L1_2 (CLKBUFX16): 	   0.04122 
+* 		Highest Leakage Power: CTS_ccl_a_BUF_clk_G0_L2_1 (CLKBUFX12): 	 0.0002199 
+* 		Total Cap: 	4.31616e-10 F
+* 		Total instances in design: 33625
+* 		Total instances in design with no power:     0
+*          Total instances in design with no activity:     0
+* 		Total Fillers and Decap:     0
+-----------------------------------------------------------------------------------------
+

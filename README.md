@@ -9,12 +9,13 @@
 ![SystemVerilog](https://img.shields.io/badge/RTL-SystemVerilog-1f6feb)
 ![Cadence](https://img.shields.io/badge/Flow-Cadence%20Genus%20%7C%20Innovus-c8102e)
 ![Node](https://img.shields.io/badge/Technology-90%20nm-6e40c9)
-![Status](https://img.shields.io/badge/AI%20engine-RTL%20%E2%86%92%20GDSII-2ea043)
+![Status](https://img.shields.io/badge/Full%20chip-RTL%20%E2%86%92%20GDSII-2ea043)
+![Signoff](https://img.shields.io/badge/Timing%20%7C%20DRC-clean-2ea043)
 ![Simulation](https://img.shields.io/badge/Simulation-PASS-2ea043)
 
-| **100 MHz** | **17.2 mW** | **12.8 GOPS** | **0 DRC** | **−8.3% area** |
-|:---:|:---:|:---:|:---:|:---:|
-| setup met after routing | post-route power | 64 INT8 MACs per cycle | violations in the layout | with clock gating |
+| **100 MHz** | **0 / 0** | **21.7 mW** | **0.42 mm²** | **0 DRC** | **12.8 GOPS** |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| full chip, post-route | setup / hold violations | post-route power | die area | violations in the layout | 64 INT8 MACs per cycle |
 
 <br>
 
@@ -94,43 +95,56 @@ flowchart LR
 
 ## Results
 
+Two designs were taken through the complete Cadence flow on the gpdk090 (90 nm) library at 100 MHz: the **AI engine** (8×8 systolic array) on its own, and the **full EnviroSense chip** (`envirosense_top`).
+
+### Signoff summary
+
+<sub>Cadence Innovus 17.1 · post-route · on-chip variation with CPPR · slow corner for setup, fast corner for hold</sub>
+
+| Metric | AI engine | Full chip |
+|---|:---:|:---:|
+| Setup WNS / violating paths | ✅ +0.037 ns / 0 of 3,424 | ✅ **+0.004 ns / 0 of 4,633** |
+| Hold WNS / violating paths | ✅ +0.023 ns / 0 | ✅ **+0.004 ns / 0** |
+| DRC | ✅ 0 | ✅ **0** |
+| Connectivity | ✅ no problems | ✅ **no problems** |
+| Design-rule violations (cap / tran / fanout) | 1 max-cap at −0.000 pF (negligible) | ✅ **0** |
+| Total power | 20.92 mW | **21.71 mW** |
+| Die size | — | **652.5 × 648.2 µm (0.42 mm²)** |
+| Core utilisation | 86.7% | 73.3% |
+| GDSII | ✅ | ✅ |
+
+Full-chip power breakdown: internal 14.65 mW · switching 5.74 mW · leakage 1.32 mW. Total routed wire length: 935 mm.
+
+Reports: [`asic/reports/pnr/full_chip`](asic/reports/pnr/full_chip) · [`asic/reports/pnr/ai_engine`](asic/reports/pnr/ai_engine)
+
+<p align="center">
+  <img src="docs/images/layout_full_chip.png" alt="Full chip layout" width="48%">
+  &nbsp;&nbsp;
+  <img src="docs/images/layout_ai_engine_signoff.png" alt="AI engine layout" width="43%">
+</p>
+<p align="center">
+  <sub><i><b>Left:</b> full EnviroSense chip, routed and signed off &nbsp;·&nbsp; <b>Right:</b> AI engine (8×8 systolic array) after hold-timing closure (Cadence Innovus, 90 nm)</i></sub>
+</p>
+
 ### Synthesis
 
 <sub>Cadence Genus 17.2 · gpdk090 slow corner · 100 MHz</sub>
 
 | Design | Cells | Flip-flops | Cell area | Power | Timing |
 |---|---:|---:|---:|---:|:---:|
-| 8×8 array, baseline | 25,171 | 3,392 | 226,608 µm² | 24.43 mW | ✅ met |
-| 8×8 array, clock-gated | 19,318 | 3,392 + 2 ICG | **207,824 µm²** (−8.3%) | **22.85 mW** (−6.5%) | ✅ met |
+| AI engine, baseline | 25,171 | 3,392 | 226,608 µm² | 24.43 mW | ✅ met |
+| AI engine, clock-gated | 19,318 | 3,392 + 2 ICG | **207,824 µm²** (−8.3%) | **22.85 mW** (−6.5%) | ✅ met |
+| **Full chip** | **31,273** | **3,858** | **274,223 µm²** | **29.83 mW** | ✅ met (+0.5 ns slack) |
 
-Reports: [`asic/reports/synthesis`](asic/reports/synthesis)
+The complete multi-hazard layer (seismic trigger, scheduler, tile detector, cascade risk engine and register interface) adds only **21% area** on top of the AI engine.
 
-### Place and route
+Reports: [`asic/reports/synthesis/full_chip`](asic/reports/synthesis/full_chip) · [`asic/reports/synthesis/ai_engine`](asic/reports/synthesis/ai_engine)
 
-<sub>Cadence Innovus 17.1 · gpdk090 · 100 MHz</sub>
+### Timing closure notes
 
-| Metric | Result |
-|---|---|
-| Floorplan | Square core, 70% target utilisation, VDD/VSS ring on M8/M9 + M8 stripes |
-| Clock tree | CCOpt, CLKBUF/CLKINV cells, 0.4 ns max transition, 0.15 ns skew target |
-| Setup timing (post-route, OCV) | ✅ **WNS +0.037 ns · TNS 0 · 0 of 3,424 paths violating** |
-| Hold timing (post-route, OCV) | 🔧 WNS −0.127 ns, 694 paths remaining (reduced from 3,392) |
-| DRC | ✅ **0 violations** |
-| Connectivity | ✅ **No problems or warnings** |
-| Power | **17.2 mW**: internal 11.81 · switching 4.33 · leakage 1.06 mW; clock tree 1.17 mW |
-| Instances | 25,879 including clock-tree buffers |
-| GDSII | ✅ Generated with standard-cell layouts merged |
-
-Reports: [`asic/reports/pnr`](asic/reports/pnr)
-
-<p align="center">
-  <img src="docs/images/layout_placed.png" alt="Placed layout" width="46%">
-  &nbsp;&nbsp;
-  <img src="docs/images/layout_routed_full.png" alt="Routed layout" width="46%">
-</p>
-<p align="center">
-  <sub><i><b>Left:</b> after placement and power grid &nbsp;·&nbsp; <b>Right:</b> after clock tree synthesis and routing (Cadence Innovus, 90 nm)</i></sub>
-</p>
+- **Clock tree:** CCOpt with explicit CLKBUF / CLKINV cell lists, 0.4 ns max transition, 0.15 ns skew target.
+- **Hold:** a realistic hold uncertainty (0.05 ns, separate from the 0.2 ns setup margin) plus delay-cell hold fixing closed all hold paths; this raised AI-engine power from 17.2 to 20.9 mW.
+- **Fillers** are inserted after optimisation so hold fixing has room to place delay cells.
 
 > Power is reported with the tools' default (vectorless) switching activity. Activity-annotated power from simulation is on the roadmap.
 
@@ -141,7 +155,7 @@ Reports: [`asic/reports/pnr`](asic/reports/pnr)
 | Testbench | Simulator | Result |
 |---|---|:---:|
 | [`tb_systolic_array.sv`](tb/tb_systolic_array.sv): 20 random INT8 matrix multiplies (8×16×8) with corner values + requantizer checks | Cadence Incisive 15.2 · Icarus Verilog | ✅ [PASS](sim/logs/incisive_tb_systolic_array.log) |
-| [`tb_envirosense_top.sv`](tb/tb_envirosense_top.sv): five disaster scenarios on the full chip | Icarus Verilog | ✅ [PASS](sim/logs/icarus_tb_envirosense_top.log) |
+| [`tb_envirosense_top.sv`](tb/tb_envirosense_top.sv): five disaster scenarios on the full chip | **Cadence Incisive 15.2** · Icarus Verilog | ✅ [PASS](sim/logs/incisive_tb_envirosense_top.log) |
 
 | # | Scenario | Outcome |
 |:-:|---|---|
@@ -166,12 +180,12 @@ envirosense/
 ├── rtl/                  SystemVerilog design (8 modules)
 ├── tb/                   Self-checking testbenches
 ├── asic/
-│   ├── constraints.sdc   Timing constraints (100 MHz)
+│   ├── constraints.sdc   Timing constraints (100 MHz, separate setup / hold margins)
 │   ├── genus.tcl         Synthesis
 │   ├── genus_cg.tcl      Synthesis with clock gating
 │   ├── mmmc.tcl          Multi-mode multi-corner setup
 │   ├── innovus.tcl       Floorplan → place → CTS → route → signoff → GDSII
-│   └── reports/          Synthesis and place-and-route reports
+│   └── reports/          Synthesis and place-and-route reports (ai_engine/, full_chip/)
 ├── sim/logs/             Simulation logs
 ├── docs/images/          Architecture, waveforms, layouts
 └── Makefile              Simulation shortcuts
@@ -195,9 +209,10 @@ make sim_all SIM=incisive        # or SIM=xcelium
 **Synthesise and implement (Cadence)**
 ```bash
 cd asic
-genus -f genus.tcl -log logs/genus.log           # TOP defaults to systolic_array
-innovus -files innovus.tcl -log logs/innovus.log
-# full chip: export TOP=envirosense_top  (bash)  /  setenv TOP envirosense_top  (csh)
+export TOP=envirosense_top                       # csh: setenv TOP envirosense_top
+genus   -f genus.tcl      -log logs/genus.log        # synthesis -> outputs/${TOP}_netlist.v
+innovus -files innovus.tcl -log logs/innovus.log     # floorplan -> place -> CTS -> route -> signoff -> GDSII
+# without TOP set, both scripts build the AI engine (systolic_array) only
 ```
 
 Library paths point to the Cadence gpdk090 installation (`/home/install/FOUNDRY/digital/90nm/dig/`); adjust them for your setup.
@@ -209,20 +224,20 @@ Library paths point to the Cadence gpdk090 installation (`/home/install/FOUNDRY/
 | Stage | AI engine | Full chip |
 |---|:---:|:---:|
 | RTL | ✅ | ✅ |
-| Functional simulation | ✅ | ✅ |
-| Synthesis | ✅ | ⏳ |
-| Place and route | ✅ | ⏳ |
-| DRC / connectivity | ✅ | ⏳ |
-| Setup timing @ 100 MHz | ✅ | ⏳ |
-| Hold timing closure | 🔧 | ⏳ |
-| GDSII | ✅ | ⏳ |
+| Functional simulation (Cadence) | ✅ | ✅ |
+| Synthesis | ✅ | ✅ |
+| Place and route | ✅ | ✅ |
+| DRC / connectivity | ✅ | ✅ |
+| Setup timing @ 100 MHz | ✅ | ✅ |
+| Hold timing | ✅ | ✅ |
+| GDSII | ✅ | ✅ |
 
 **Coming next**
-- [ ] Hold-timing closure on the AI engine
-- [ ] Full-chip synthesis, place and route, GDSII
+- [ ] INT8 hazard models trained on public datasets (STEAD, Sen1Floods11, ATLANTIS, D-Fire), verified bit-exact on the RTL
+- [ ] Measured tile-skip savings on real CCTV footage
 - [ ] UVM verification environment with functional coverage
-- [ ] INT8 hazard models trained on public datasets (STEAD, Sen1Floods11, ATLANTIS, D-Fire)
 - [ ] Activity-annotated power analysis
+- [ ] Physical verification with foundry DRC / LVS decks
 - [ ] Control-room dashboard and offline phone alerts
 
 ---
